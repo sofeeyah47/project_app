@@ -7,15 +7,13 @@ class DatabaseHelper {
   final String _dbPassword = '6520310003';
   final String _dbName = '6520310003_flutter';
 
+  // Singleton
   static final DatabaseHelper _instance = DatabaseHelper._internal();
-  MySqlConnection? _conn;
-
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal();
 
-  Future<MySqlConnection> connect() async {
-    if (_conn != null) return _conn!;
-
+  // สร้างการเชื่อมต่อใหม่ทุกครั้ง
+  Future<MySqlConnection> _createConnection() async {
     final settings = ConnectionSettings(
       host: _dbHost,
       port: 3306,
@@ -23,35 +21,35 @@ class DatabaseHelper {
       password: _dbPassword,
       db: _dbName,
     );
-    _conn = await MySqlConnection.connect(settings);
-    print('Connected to MySQL database.');
-    return _conn!;
+    return await MySqlConnection.connect(settings);
   }
 
-  Future<void> close() async {
-    if (_conn != null) {
-      await _conn!.close();
-      _conn = null;
-      print('Database connection closed.');
+  /// SELECT — คืนค่า List<Map>
+  Future<List<Map<String, dynamic>>> query(String sql, [List? values]) async {
+    late MySqlConnection conn;
+    try {
+      conn = await _createConnection();
+      final results = await conn.query(sql, values);
+      return results.map((row) => row.fields).toList();
+    } finally {
+      await conn.close(); // ปิดเสมอ แม้จะ error
+      print('🔌 [QUERY] MySQL connection closed.');
     }
   }
 
-  /// SELECT
-  Future<List<Map<String, dynamic>>> query(String sql, [List? values]) async {
-    final conn = await connect();
-    final results = await conn.query(sql, values);
-    return results.map((row) => row.fields).toList();
-  }
-
-  /// INSERT / UPDATE / DELETE
+  /// INSERT / UPDATE / DELETE — คืนค่า affectedRows
   Future<int> execute(String sql, [List? values]) async {
+    late MySqlConnection conn;
     try {
-      final conn = await connect();
+      conn = await _createConnection();
       final result = await conn.query(sql, values);
       return result.affectedRows ?? 0;
     } catch (e) {
-      print('Error executing SQL: $e');
+      print('❌ SQL Error: $e');
       return 0;
+    } finally {
+      await conn.close(); // ปิดเสมอ
+      print('🔌 [EXECUTE] MySQL connection closed.');
     }
   }
 }

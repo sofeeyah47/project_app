@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'signup_page.dart'; // import หน้า SignUpPage
-import 'db1.dart'; // import DatabaseHelper ที่คุณสร้างไว้
+import 'db.dart'; // import DatabaseHelper ที่คุณสร้างไว้
 import 'job_list_page.dart'; // import หน้า JobListPage
 
 class LoginScreen extends StatefulWidget {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'signup_page.dart'; // import หน้า SignUpPage
-import 'db.dart'; // import DatabaseHelper ที่คุณสร้างไว้
-import 'job_list_page.dart'; // import หน้า JobListPage
+import 'signup_page.dart';
+import 'db.dart';
+import 'employer_home_page.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,25 +11,22 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // สร้าง Controller สำหรับดึงค่าจาก TextField
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  // สร้างตัวแปรสำหรับจัดการสถานะการโหลดและข้อผิดพลาด
   bool _isLoading = false;
   String? _errorMessage;
 
-  // ฟังก์ชันสำหรับจัดการการล็อกอิน
+  // ฟังก์ชันล็อกอินตรวจสอบทั้ง JobSeekers และ Employers
   Future<void> _login() async {
     setState(() {
-      _isLoading = true; // เริ่มการโหลด
-      _errorMessage = null; // ล้างข้อความผิดพลาดเดิม
+      _isLoading = true;
+      _errorMessage = null;
     });
 
     final email = _emailController.text;
     final password = _passwordController.text;
 
-    // เช็คว่าผู้ใช้กรอกข้อมูลครบถ้วนหรือไม่
     if (email.isEmpty || password.isEmpty) {
       setState(() {
         _errorMessage = 'กรุณากรอกอีเมลและรหัสผ่าน';
@@ -38,39 +35,49 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // สร้างอินสแตนซ์ของ DatabaseHelper
     final dbHelper = DatabaseHelper();
 
-    // ดึงข้อมูลผู้ใช้จากฐานข้อมูล
     try {
-      // NOTE: ในแอปจริง คุณควรใช้การเข้ารหัสรหัสผ่าน (hashing)
-      // ก่อนส่งไปตรวจสอบกับฐานข้อมูลเพื่อความปลอดภัย
-      final results = await dbHelper.query(
+      // ตรวจสอบ JobSeekers
+      final jobSeekerResults = await dbHelper.query(
         "SELECT * FROM JobSeekers WHERE email = ? AND password = ?",
         [email, password],
       );
 
-      if (results != null && results.isNotEmpty) {
-        // ล็อกอินสำเร็จ: ไปยังหน้า JobListPage
-        print('Login Successful!');
-        // ใช้ Navigator.pushReplacement เพื่อป้องกันการย้อนกลับมาที่หน้า Login
+      if (jobSeekerResults != null && jobSeekerResults.isNotEmpty) {
+        // ดึง job_seeker_id เพื่อส่งไปหน้า JobListPage
+        final jobSeekerId = jobSeekerResults.first["job_seeker_id"];
+        return;
+      }
+
+      // ตรวจสอบ Employers
+      final employerResults = await dbHelper.query(
+        "SELECT * FROM Employers WHERE email = ? AND password_hash = ?",
+        [email, password],
+      );
+
+      if (employerResults != null && employerResults.isNotEmpty) {
+        final employerId = employerResults.first['employer_id'];
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const JobListPage()),
+          MaterialPageRoute(
+            builder: (context) => EmployerHomePage(employerId: employerId),
+          ),
         );
-      } else {
-        // ล็อกอินไม่สำเร็จ: แสดงข้อความผิดพลาด
-        setState(() {
-          _errorMessage = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
-        });
+        return;
       }
+
+      // ถ้าไม่พบทั้งสองตาราง
+      setState(() {
+        _errorMessage = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+      });
     } catch (e) {
       setState(() {
-        _errorMessage = 'เกิดข้อผิดพลาดในการเชื่อมต่อ: $e';
+        _errorMessage = 'เกิดข้อผิดพลาด: $e';
       });
     } finally {
       setState(() {
-        _isLoading = false; // สิ้นสุดการโหลด
+        _isLoading = false;
       });
     }
   }
@@ -86,169 +93,161 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Stack(
-        children: <Widget>[
-          // Header รูปภาพด้านบน
+        children: [
+          // Gradient background
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color.fromARGB(255, 20, 60, 110),
+                  Color.fromARGB(255, 33, 110, 190),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+            ),
+          ),
+
+          // Top Image curved
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: ClipPath(
-              clipper: MyClipper(),
-              child: Container(
-                height: 350,
-                decoration: const BoxDecoration(
-                  image: DecorationImage(
-                    image: NetworkImage(
-                      'https://www.purina.co.th/sites/default/files/styles/ttt_image_930/public/2024-02/BREED_Hero_Chinchilla_500%E2%80%8A%C3%97%E2%80%8A473.webp?itok=kLt23eWD',
-                    ),
-                    fit: BoxFit.cover,
-                  ),
-                ),
+              clipper: TopCurveClipper(),
+              child: Image.asset(
+                'assets/image/building.jpg',
+                fit: BoxFit.cover,
+                height: 200,
               ),
             ),
           ),
-          // เนื้อหาหลัก
+
+          // Overlay
+          Positioned.fill(
+            child: Container(color: Colors.black.withOpacity(0.35)),
+          ),
+
+          // Form
           Center(
             child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    const SizedBox(height: 150),
-                    Image.network(
-                      'https://www.purina.co.th/sites/default/files/styles/ttt_image_930/public/2024-02/BREED_Hero_Chinchilla_500%E2%80%8A%C3%97%E2%80%8A473.webp?itok=kLt23eWD',
-                      height: 50,
-                    ),
-                    const SizedBox(height: 50),
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 60),
 
-                    // Container ครอบทั้งฟอร์ม + ปุ่ม + ข้อความลงทะเบียน
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.grey.withOpacity(0.5),
-                            spreadRadius: 2,
-                            blurRadius: 7,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                  // Logo
+                  Transform.translate(
+                    offset: const Offset(0, -20),
+                    child: Image.asset(
+                      'assets/image/logoeiei.png',
+                      height: 120,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Title
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(Icons.lock, color: Colors.white, size: 32),
+                      SizedBox(width: 8),
+                      Text(
+                        "ลงชื่อเข้าใช้",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      child: Column(
-                        children: <Widget>[
-                          // Email
-                          TextField(
-                            controller: _emailController,
-                            decoration: InputDecoration(
-                              hintText: 'Email',
-                              filled: true,
-                              fillColor: const Color(0xFFE3F2FD),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                          const SizedBox(height: 20),
-                          // Password
-                          TextField(
-                            controller: _passwordController,
-                            obscureText: true,
-                            decoration: InputDecoration(
-                              hintText: 'Password',
-                              filled: true,
-                              fillColor: const Color(0xFFE3F2FD),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 30),
-                          // ปุ่มลงชื่อเข้าใช้
-                          ElevatedButton(
-                            onPressed: _isLoading
-                                ? null
-                                : _login, // ปิดการใช้งานปุ่มขณะโหลด
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFF9933),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 80,
-                                vertical: 15,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                            ),
-                            child: _isLoading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text(
-                                    'ลงชื่อเข้าใช้',
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                          ),
-                          if (_errorMessage != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Text(
-                                _errorMessage!,
-                                style: const TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          const SizedBox(height: 20),
-                          // ข้อความลงทะเบียน
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: <Widget>[
-                              const Text(
-                                'ต้องการลงทะเบียนสมาชิก? ',
-                                style: TextStyle(color: Colors.black),
-                              ),
-                              GestureDetector(
-                                onTap: () {
-                                  // เมื่อกดไปหน้า SignUpPage
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => SignUpPage(),
-                                    ),
-                                  );
-                                },
-                                child: const Text(
-                                  'ลงทะเบียนสมาชิก',
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontWeight: FontWeight.bold,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Email
+                  TextField(
+                    controller: _emailController,
+                    decoration: InputDecoration(
+                      labelText: "Email",
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
                       ),
                     ),
-                    const SizedBox(height: 20),
-                  ],
-                ),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 15),
+
+                  // Password
+                  TextField(
+                    controller: _passwordController,
+                    decoration: InputDecoration(
+                      labelText: "Password",
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                    obscureText: true,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Login button
+                  _isLoading
+                      ? const CircularProgressIndicator()
+                      : ElevatedButton(
+                          onPressed: _login,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF9800),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 50,
+                              vertical: 15,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ),
+                          child: const Text(
+                            "ลงชื่อเข้าใช้",
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ),
+
+                  const SizedBox(height: 15),
+
+                  // SignUp link
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (context) => SignUpPage()),
+                      );
+                    },
+                    child: const Text(
+                      "ยังไม่มีบัญชี? ลงทะเบียนสมาชิก",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        decoration: TextDecoration.underline,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+
+                  // Error message
+                  if (_errorMessage != null)
+                    Text(
+                      _errorMessage!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                ],
               ),
             ),
           ),
@@ -258,17 +257,17 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-// Clipper สำหรับ header
-class MyClipper extends CustomClipper<Path> {
+// Custom clipper สำหรับโค้งบน
+class TopCurveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
-    var path = Path();
-    path.lineTo(0, size.height * 0.85);
+    Path path = Path();
+    path.lineTo(0, size.height - 50);
     path.quadraticBezierTo(
       size.width / 2,
       size.height,
       size.width,
-      size.height * 0.85,
+      size.height - 50,
     );
     path.lineTo(size.width, 0);
     path.close();
@@ -276,5 +275,5 @@ class MyClipper extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

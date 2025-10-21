@@ -9,9 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.1
+  http: ^1.1.0
   mysql1: ^0.20.0
   intl: ^0.18.1
+  # image_picker: ^0.8.8+6
+  image_picker: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -21,4 +23,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/image/
+    - assets/image/building.jpg
+    - assets/image/logoeiei.png
+    - assets/image/default_profile.jpg

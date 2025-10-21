@@ -1,325 +1,296 @@
 import 'package:flutter/material.dart';
-
-void main() {
-  runApp(const JobListPage());
-}
-
-class JobListPage extends StatelessWidget {
-  const JobListPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: HomeScreen(),
-    );
-  }
-}
+import 'db.dart';
+import 'job_detail_page.dart';
+import 'applied_jobs_screen.dart';
+import 'profile_page.dart';
+import 'settings_page.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final int userId;
+  const HomeScreen({super.key, required this.userId});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final String userName = "Tania";
+  int _selectedIndex = 0;
+  String userName = "";
+  String? profilePictureUrl;
   int selectedCategoryIndex = 0;
+  final List<String> categories = ["All", "Engineering", "IT", "Sell", "Chef"];
+  List<Map<String, String>> jobs = [];
+  bool isLoading = true;
 
-  final List<String> categories = ["All", "Engineering", "IT", "Classics"];
+  @override
+  void initState() {
+    super.initState();
+    fetchUserProfile();
+    fetchJobs();
+  }
 
-  final List<Map<String, String>> items = [
-    {
-      "title": "Cheeseburger",
-      "subtitle": "Wendy's Burger",
-      "image":
-          "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-      "title": "Cheeseburger",
-      "subtitle": "Wendy's Burger",
-      "image":
-          "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-      "title": "Cheeseburger",
-      "subtitle": "Wendy's Burger",
-      "image":
-          "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-      "title": "Cheeseburger",
-      "subtitle": "Wendy's Burger",
-      "image":
-          "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-    },
-  ];
+  // โหลดข้อมูลผู้ใช้พร้อมรูปโปรไฟล์
+  Future<void> fetchUserProfile() async {
+    try {
+      final dbHelper = DatabaseHelper();
+      final results = await dbHelper.query(
+        "SELECT first_name, last_name, profile_picture FROM JobSeekers WHERE job_seeker_id = ?",
+        [widget.userId],
+      );
+      if (results.isNotEmpty) {
+        setState(() {
+          userName =
+              "${results.first["first_name"] ?? ""} ${results.first["last_name"] ?? ""}";
+          profilePictureUrl = results.first["profile_picture"];
+        });
+      }
+    } catch (e) {
+      print("Error fetching user profile: $e");
+    }
+  }
+
+  Future<void> fetchJobs() async {
+    try {
+      final dbHelper = DatabaseHelper();
+      final results = await dbHelper.query(
+        "SELECT job_id, title, description, location, job_type FROM Jobs WHERE is_open = 1",
+        [],
+      );
+      setState(() {
+        jobs = results
+            .map(
+              (job) => {
+                "job_id": job["job_id"].toString(),
+                "title": job["title"]?.toString() ?? "",
+                "description": job["description"]?.toString() ?? "",
+                "location": job["location"]?.toString() ?? "",
+                "category": job["job_type"]?.toString() ?? "Other",
+              },
+            )
+            .toList();
+        isLoading = false;
+      });
+    } catch (e) {
+      print("Error fetching jobs: $e");
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  void _onItemTapped(int index) {
+    if (index == _selectedIndex) return;
+    switch (index) {
+      case 0:
+        break; // Home
+      case 1:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AppliedJobsScreen(userId: widget.userId),
+          ),
+        );
+        break;
+      case 2:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ProfileScreen(userId: widget.userId),
+          ),
+        );
+        break;
+      case 3:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SettingsScreen(userId: widget.userId),
+          ),
+        );
+        break;
+    }
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    List<Map<String, String>> filteredJobs = jobs.where((job) {
+      return selectedCategoryIndex == 0 ||
+          job["category"] == categories[selectedCategoryIndex];
+    }).toList();
+
     return Scaffold(
-      backgroundColor: const Color(0xff4c88f5),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Profile row
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundImage: NetworkImage(
-                      "https://randomuser.me/api/portraits/women/65.jpg",
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color.fromARGB(255, 20, 60, 110),
+              Color.fromARGB(255, 33, 110, 190),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundImage:
+                          profilePictureUrl != null &&
+                              profilePictureUrl!.isNotEmpty
+                          ? NetworkImage(profilePictureUrl!)
+                          : const AssetImage('assets/image/default_profile.jpg')
+                                as ImageProvider,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "Hi $userName!",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 25),
-
-              // Title text
-              const Text(
-                "Where you want to go?",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Search bar + filter button
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 45,
-                      decoration: BoxDecoration(
+                    const SizedBox(width: 12),
+                    Text(
+                      userName.isNotEmpty ? "Hi $userName!" : "Hi!",
+                      style: const TextStyle(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(25),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 15),
-                      child: Row(
-                        children: const [
-                          Icon(Icons.search, color: Colors.black54),
-                          SizedBox(width: 10),
-                          Text(
-                            "Search",
-                            style: TextStyle(
-                              color: Colors.black54,
-                              fontSize: 16,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.assignment_turned_in,
+                        color: Colors.white,
+                      ),
+                      onPressed: () {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                AppliedJobsScreen(userId: widget.userId),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 25),
+                const Text(
+                  "Where you want to go?",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 45,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: categories.length,
+                    itemBuilder: (context, index) {
+                      final bool isSelected = index == selectedCategoryIndex;
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: index == categories.length - 1 ? 0 : 15,
+                        ),
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              selectedCategoryIndex = index;
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 8,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 15),
-                  Container(
-                    height: 45,
-                    width: 45,
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: const Icon(
-                      Icons.filter_list,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 25),
-
-              // Categories horizontal list
-              SizedBox(
-                height: 45,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: categories.length,
-                  itemBuilder: (context, index) {
-                    final bool isSelected = index == selectedCategoryIndex;
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        right: index == categories.length - 1 ? 0 : 15,
-                      ),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            selectedCategoryIndex = index;
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Colors.orange
-                                : Colors.white.withOpacity(0.8),
-                            borderRadius: BorderRadius.circular(25),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            categories[index],
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : Colors.black87,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? Colors.orange
+                                  : Colors.white.withOpacity(0.8),
+                              borderRadius: BorderRadius.circular(25),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              categories[index],
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.black87,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              // Grid cards
-              Expanded(
-                child: GridView.builder(
-                  itemCount: items.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 20,
-                    crossAxisSpacing: 20,
-                    childAspectRatio: 0.7,
+                      );
+                    },
                   ),
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return CardItem(
-                      title: item["title"]!,
-                      subtitle: item["subtitle"]!,
-                      imageUrl: item["image"]!,
-                    );
-                  },
                 ),
-              ),
-            ],
+                const SizedBox(height: 20),
+                Expanded(
+                  child: isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : filteredJobs.isEmpty
+                      ? const Center(
+                          child: Text(
+                            "No jobs available",
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: filteredJobs.length,
+                          itemBuilder: (context, index) {
+                            final job = filteredJobs[index];
+                            return Card(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              margin: const EdgeInsets.only(bottom: 15),
+                              child: ListTile(
+                                title: Text(job["title"]!),
+                                subtitle: Text(
+                                  "${job["description"]!}\nLocation: ${job["location"]!}\nType: ${job["category"]!}",
+                                ),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => JobDetailPage(
+                                        jobId: int.parse(job["job_id"]!),
+                                        userId: widget.userId,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: Colors.white,
-        selectedItemColor: Colors.orange,
-        unselectedItemColor: Colors.black38,
-        showSelectedLabels: false,
-        showUnselectedLabels: false,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: "Home"),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.favorite_border),
-            label: "Favorite",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: "Profile",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            label: "Settings",
-          ),
-        ],
-        currentIndex: 0,
-        onTap: (index) {},
         type: BottomNavigationBarType.fixed,
-      ),
-    );
-  }
-}
-
-class CardItem extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String imageUrl;
-
-  const CardItem({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.imageUrl,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Image.network(imageUrl, fit: BoxFit.cover),
-                ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.85),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.all(6),
-                    child: const Icon(
-                      Icons.favorite_border,
-                      color: Colors.black54,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(
-              left: 12,
-              right: 12,
-              top: 12,
-              bottom: 15,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: Colors.black.withOpacity(0.6),
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
+        selectedItemColor: const Color(0xFF154478),
+        unselectedItemColor: Colors.grey,
+        backgroundColor: const Color.fromARGB(255, 234, 244, 252),
+        currentIndex: _selectedIndex,
+        onTap: _onItemTapped,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.work), label: 'Applied'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: 'Settings',
           ),
         ],
       ),
